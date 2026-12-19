@@ -54,7 +54,7 @@ Create lotteries, join others' lotteries, draw winners and claim prizes. Every a
 | | |
 |---|---|
 | **Network** | Ethereum Sepolia Testnet (Chain ID `11155111`) |
-| **Smart contract** | [`0x293Cb41cbE8B4739163061A3eB40E073fBb244b6`](https://sepolia.etherscan.io/address/0x293Cb41cbE8B4739163061A3eB40E073fBb244b6) |
+| **Smart contract** | Solidity, deployed on Sepolia |
 | **Wallet** | MetaMask (browser extension or mobile app) |
 | **Currency** | SepoliaETH (free test ETH) |
 
@@ -165,7 +165,7 @@ Every action on the blockchain needs a small **gas fee**, and joining lotteries 
 1. Start the project on your computer (see [Run the frontend locally](#run-the-frontend-locally)), then open **http://localhost:5173** in the **same browser** where MetaMask is installed.
 2. On the welcome page, click **Connect MetaMask**.
 3. In the MetaMask popup, select your account and click **Connect**.
-4. You're in. The header shows 🟢 **Sepolia Testnet** and your shortened address (e.g. `0x1a74…1701`).
+4. You're in. The header shows 🟢 **Sepolia Testnet** and a shortened version of your wallet address.
 
 > Want to look around first? Click **Explore Lotteries (Read-Only)** to browse without connecting. You'll need to connect before creating or entering lotteries.
 
@@ -388,7 +388,7 @@ npm run export-abi          # updates frontend/src/contracts/Lottery.json
 
 ## 8. Smart Contract Reference
 
-**Contract:** `contracts/lottery.sol` · **Sepolia address:** [`0x293Cb41cbE8B4739163061A3eB40E073fBb244b6`](https://sepolia.etherscan.io/address/0x293Cb41cbE8B4739163061A3eB40E073fBb244b6)
+**Contract:** `contracts/lottery.sol`
 
 | Function | Description |
 |---|---|
