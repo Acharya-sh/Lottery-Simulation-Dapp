@@ -126,7 +126,7 @@ MetaMask is a crypto wallet that lets the website ask you to approve blockchain 
 
 > 💡 Newer MetaMask versions also offer **"Continue with Google / Apple"** sign-up. Either method works with this app.
 
-**On mobile:** install **MetaMask** from the Google Play Store or Apple App Store, create a wallet the same way, then open the app's website **inside MetaMask's built-in browser** (MetaMask app → 🌐 Browser tab).
+**On mobile:** install **MetaMask** from the Google Play Store or Apple App Store, create a wallet the same way, then open the app **inside MetaMask's built-in browser**. Your phone must be on the same Wi-Fi as the computer running the project; see [Run the frontend locally](#run-the-frontend-locally).
 
 ### Step 2: Switch MetaMask to the Sepolia test network
 
@@ -140,7 +140,7 @@ New wallets start on **Ethereum Mainnet** (real money). This project uses the fr
 
 > 💡 **Shortcut:** once your wallet is connected (Step 4), the app shows a red **Wrong Network** badge if you're on another network. Click it, or the **Switch to Sepolia** button, and approve the MetaMask popup.
 >
-> 💡 Newer MetaMask versions can remember a network **per website**. On the MetaMask home screen, the connected site (for example the app's URL) shows a small network dropdown. Make sure it shows **Sepolia (S)**.
+> 💡 Newer MetaMask versions can remember a network **per website**. On the MetaMask home screen, the connected site (`localhost:5173`) shows a small network dropdown. Make sure it shows **Sepolia (S)**.
 
 ### Step 3: Get free test ETH from the Google Cloud Web3 Faucet
 
@@ -162,7 +162,7 @@ Every action on the blockchain needs a small **gas fee**, and joining lotteries 
 
 ### Step 4: Connect your wallet to the app
 
-1. Open the LSD app in the **same browser** where MetaMask is installed.
+1. Start the project on your computer (see [Run the frontend locally](#run-the-frontend-locally)), then open **http://localhost:5173** in the **same browser** where MetaMask is installed.
 2. On the welcome page, click **Connect MetaMask**.
 3. In the MetaMask popup, select your account and click **Connect**.
 4. You're in. The header shows 🟢 **Sepolia Testnet** and your shortened address (e.g. `0x1a74…1701`).
@@ -257,7 +257,7 @@ MetaMask is not on Sepolia. Click the badge (or **Switch to Sepolia**) and appro
 <summary><b>"Connect MetaMask" does nothing / "MetaMask is not installed"</b></summary>
 
 - Make sure the MetaMask extension is installed **in this browser** and **unlocked**.
-- On a phone, open the site inside the **MetaMask app's browser**, not Chrome or Safari.
+- On a phone, open the app inside the **MetaMask app's browser**, not Chrome or Safari.
 - Check for a MetaMask popup hidden behind the browser window (click the 🦊 icon).
 </details>
 
@@ -309,7 +309,6 @@ No. This is an **academic simulation** on a **test network**. SepoliaETH is free
 | Frontend | React 19, Vite 8, plain CSS (responsive) |
 | Blockchain access | Web3.js 4, MetaMask (EIP-1193) |
 | Network | Ethereum Sepolia testnet (Ganache supported for local development) |
-| Hosting | Vercel (static site) |
 
 ### Project structure
 
@@ -330,7 +329,6 @@ Lottery-Simulation-Dapp/
     │   ├── hooks/               # Shared UI hooks
     │   ├── pages/               # Landing, Dashboard, Create, History, Transactions, Claim, Profile
     │   └── services/            # Contract reads/writes and helpers
-    ├── vercel.json              # SPA routing for Vercel
     └── .env.example             # Optional frontend settings
 ```
 
@@ -368,22 +366,6 @@ Copy `frontend/.env.example` to `frontend/.env` if you need to override the defa
 |---|---|
 | `VITE_LOTTERY_CONTRACT_ADDRESS` | Use a different contract address instead of the one in `Lottery.json`. |
 | `VITE_LOTTERY_DEPLOY_BLOCK` | Block number the contract was deployed at. Speeds up History and Transactions by scanning events only from this block. |
-
-### Deploy the frontend to Vercel
-
-1. Push the repository to GitHub.
-2. On **[vercel.com](https://vercel.com)** → **Add New… → Project** → import the repository.
-3. Configure:
-   | Setting | Value |
-   |---|---|
-   | **Root Directory** | `frontend` |
-   | **Framework Preset** | Vite |
-   | **Build Command** | `npm run build` |
-   | **Output Directory** | `dist` |
-   | **Environment Variables** | *(none required; see the optional ones above)* |
-4. Click **Deploy**. `frontend/vercel.json` already handles single-page-app routing.
-
-> MetaMask requires the site to be served over **HTTPS** (or `localhost`). Vercel provides HTTPS automatically.
 
 ### Redeploy the smart contract (optional)
 

@@ -2,7 +2,7 @@
 
 React + Vite frontend for the **Lottery Simulation DApp**.
 
-For the full project overview, the user guide (MetaMask setup, Sepolia test ETH, using the app) and deployment instructions, see the main **[README](../README.md)**.
+For the full project overview and the user guide (MetaMask setup, Sepolia test ETH, using the app), see the main **[README](../README.md)**.
 
 ## Quick start
 
