@@ -8,3 +8,6 @@ frontend/.env
 frontend/.env.*
 !frontend/.env.example
 build/
+
+# Editor settings
+.vscode/

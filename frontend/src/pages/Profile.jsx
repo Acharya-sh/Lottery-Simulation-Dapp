@@ -187,7 +187,10 @@ function Profile() {
             </button>
           </div>
 
-          <div className="connected-status">
+          <div
+            className="connected-status"
+            style={isCorrectNetwork ? undefined : { color: "#ef4444" }}
+          >
             <span
               className="status-dot"
               style={{

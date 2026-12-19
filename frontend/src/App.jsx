@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "./App.css";
 
 import { Web3Provider, useWeb3 } from "./context/Web3Context";
@@ -22,7 +22,29 @@ function AppContent() {
   });
   const [currentPage, setCurrentPage] = useState("dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { isConnected } = useWeb3();
+  const { isConnected, error, clearError } = useWeb3();
+
+  // Close the mobile drawer with the Escape key
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const onKey = (e) => e.key === "Escape" && setSidebarOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
+
+  // Wallet errors (MetaMask missing, request rejected, switch failed...) were
+  // previously only shown on the Landing page, so buttons looked "dead".
+  // Show them as a dismissible toast everywhere and auto-hide after 7s.
+  useEffect(() => {
+    if (!error) return undefined;
+    const timer = setTimeout(clearError, 7000);
+    return () => clearTimeout(timer);
+  }, [error, clearError]);
+
+  const navigate = (page) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: "auto" });
+  };
 
   const handleEnter = () => {
     try {
@@ -45,7 +67,7 @@ function AppContent() {
   const renderPage = () => {
     switch (currentPage) {
       case "create":
-        return <CreateLottery />;
+        return <CreateLottery onNavigate={navigate} />;
 
       case "profile":
         return <Profile />;
@@ -61,7 +83,7 @@ function AppContent() {
 
       case "dashboard":
       default:
-        return <Dashboard />;
+        return <Dashboard onNavigate={navigate} />;
     }
   };
 
@@ -93,7 +115,7 @@ function AppContent() {
       {/* Sidebar */}
       <Sidebar
         currentPage={currentPage}
-        onNavigate={setCurrentPage}
+        onNavigate={navigate}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
@@ -103,13 +125,28 @@ function AppContent() {
         <Header
           pageTitle={getPageTitle()}
           onMenuClick={() => setSidebarOpen((previous) => !previous)}
-          onNavigate={setCurrentPage}
+          onNavigate={navigate}
         />
 
         <section className="page-content">
           {renderPage()}
         </section>
       </main>
+
+      {error && (
+        <div className="app-toast" role="alert">
+          <span className="app-toast-icon">⚠️</span>
+          <span className="app-toast-text">{error}</span>
+          <button
+            type="button"
+            className="app-toast-close"
+            onClick={clearError}
+            aria-label="Dismiss message"
+          >
+            ×
+          </button>
+        </div>
+      )}
     </div>
   );
 }

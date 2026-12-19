@@ -1105,7 +1105,7 @@
 
 .card-winner-preview strong {
   color: #e6b91e;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .winner-announcement-card {
@@ -1142,7 +1142,7 @@
   margin: 0;
   font-size: 20px;
   color: #ffffff;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
 .winner-full-address {
@@ -1738,4 +1738,130 @@
   .sort-select {
     width: 100%;
   }
+}
+
+/* =====================================================================
+   RESPONSIVE ENHANCEMENTS
+===================================================================== */
+
+/* Fluid grid: as many ~270px cards as fit (1 on phones, 2 on tablets,
+   3-5 on laptops / large monitors) instead of fixed column counts. */
+.dashboard .lottery-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+}
+
+/* Equal-height cards with the footer pinned to the bottom */
+.dashboard .lottery-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard .lottery-card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.dashboard .lottery-footer {
+  margin-top: auto;
+  padding-top: 17px;
+}
+
+.dashboard .lottery-description {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Refresh + sort sit on one line */
+.dashboard .lottery-heading-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 767px) {
+  .dashboard .lottery-heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .dashboard .lottery-heading-controls {
+    justify-content: space-between;
+  }
+}
+
+/* Long words / addresses never break the card or modal width */
+.lottery-card-body h3,
+.lottery-modal-content h2,
+.modal-detail strong {
+  overflow-wrap: anywhere;
+}
+
+/* Winner -> claim shortcut */
+.winner-congrats-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.winner-claim-link {
+  padding: 6px 12px;
+
+  border: 1px solid rgba(34, 197, 94, 0.5);
+  border-radius: 8px;
+
+  background: rgba(34, 197, 94, 0.12);
+  color: #22c55e;
+
+  font-size: 12px;
+  font-weight: 700;
+
+  cursor: pointer;
+}
+
+.winner-claim-link:hover {
+  background: rgba(34, 197, 94, 0.22);
+}
+
+/* Creator cancel button */
+.cancel-lottery-btn {
+  width: 100%;
+  min-height: 44px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  margin-top: 12px;
+  padding: 10px 14px;
+
+  border: 1px solid rgba(239, 68, 68, 0.5);
+  border-radius: 10px;
+
+  background: rgba(239, 68, 68, 0.08);
+  color: #fca5a5;
+
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.cancel-lottery-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #ef4444;
+}
+
+.cancel-lottery-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

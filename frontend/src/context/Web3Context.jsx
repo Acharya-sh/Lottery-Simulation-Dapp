@@ -78,6 +78,8 @@ export function Web3Provider({ children }) {
     [web3Instance]
   );
 
+  const clearError = useCallback(() => setError(null), []);
+
   /**
    * Disconnects current wallet state in DApp
    */
@@ -104,10 +106,10 @@ export function Web3Provider({ children }) {
       if (isMobile) {
         const currentUrl = window.location.host + window.location.pathname;
         window.open(`https://metamask.app.link/dapp/${currentUrl}`, "_blank");
-        return;
+        return null;
       }
       setError("MetaMask is not installed. Please install MetaMask to use this DApp.");
-      return;
+      return null;
     }
 
     setIsConnecting(true);
@@ -140,6 +142,7 @@ export function Web3Provider({ children }) {
       setNetworkName(getNetworkName(parsedChainId));
 
       await refreshBalance(activeAccount);
+      return activeAccount;
     } catch (err) {
       console.error("Error connecting wallet:", err);
       if (err.code === 4001) {
@@ -147,6 +150,7 @@ export function Web3Provider({ children }) {
       } else {
         setError(err.message || "Failed to connect MetaMask.");
       }
+      return null;
     } finally {
       setIsConnecting(false);
     }
@@ -155,10 +159,28 @@ export function Web3Provider({ children }) {
   /**
    * Switches network to a target supported chain
    */
+  /**
+   * Reads the wallet's current chain directly from MetaMask.
+   * Needed because MetaMask does not emit "chainChanged" when the wallet is
+   * already on the requested network, and "accountsChanged" carries no chain.
+   */
+  const syncChainId = useCallback(async () => {
+    if (!window.ethereum) return;
+    try {
+      const rawChainId = await window.ethereum.request({ method: "eth_chainId" });
+      const parsedChainId = parseInt(rawChainId, 16);
+      setChainId(parsedChainId);
+      setNetworkName(getNetworkName(parsedChainId));
+    } catch (err) {
+      console.error("Error reading chain ID:", err);
+    }
+  }, []);
+
   const switchNetwork = useCallback(async (targetChainId) => {
     try {
       setError(null);
       await requestSwitchNetwork(targetChainId);
+      await syncChainId();
     } catch (err) {
       console.error("Failed to switch network:", err);
       if (err.code === 4001) {
@@ -167,7 +189,7 @@ export function Web3Provider({ children }) {
         setError(err.message || "Failed to switch network.");
       }
     }
-  }, []);
+  }, [syncChainId]);
 
   // Listen to MetaMask events (accountsChanged, chainChanged) and initial auto-detection
   useEffect(() => {
@@ -187,6 +209,9 @@ export function Web3Provider({ children }) {
         if (accountRef.current?.toLowerCase() !== nextAccount.toLowerCase()) {
           setAccount(nextAccount);
           refreshBalance(nextAccount);
+          // A wallet connected from inside MetaMask arrives here without a
+          // chain id; without this the app showed "Wrong Network" on Sepolia.
+          syncChainId();
         }
       }
     };
@@ -235,7 +260,7 @@ export function Web3Provider({ children }) {
         window.ethereum.removeListener("chainChanged", handleChainChanged);
       }
     };
-  }, [disconnectWallet, refreshBalance]);
+  }, [disconnectWallet, refreshBalance, syncChainId]);
 
   const value = {
     account,
@@ -251,6 +276,7 @@ export function Web3Provider({ children }) {
     contract,
     contractAddress,
     error,
+    clearError,
     connectWallet,
     disconnectWallet,
     refreshBalance,

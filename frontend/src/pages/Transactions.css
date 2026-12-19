@@ -989,4 +989,27 @@
 .transaction-action-btn:hover {
   background: #e6c555;
   box-shadow: 0 0 16px rgba(212, 175, 55, 0.35);
-}
+}
+
+/* =====================================================================
+   RESPONSIVE ENHANCEMENTS
+===================================================================== */
+
+.transactions-heading,
+.transactions-heading-actions {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .transactions-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Details drawer: full-height sheet on phones */
+@media (max-width: 600px) {
+  .transaction-details {
+    max-height: calc(100dvh - 20px);
+  }
+}

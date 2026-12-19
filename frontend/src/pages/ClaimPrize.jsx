@@ -3,6 +3,7 @@ import "./ClaimPrize.css";
 import { useWeb3 } from "../context/Web3Context";
 import { fetchUserWinnings } from "../services/lotteryService";
 import { truncateAddress } from "../services/web3Service";
+import useModalBehavior from "../hooks/useModalBehavior";
 
 function ClaimPrizes() {
   const {
@@ -147,6 +148,8 @@ function ClaimPrizes() {
     setClaimError(null);
   };
 
+  useModalBehavior(Boolean(selectedPrize), handleCloseModal);
+
   const unclaimedCount = prizes.filter((p) => p.status === "UNCLAIMED").length;
   const claimedCount = prizes.filter((p) => p.status === "CLAIMED").length;
 
@@ -171,7 +174,7 @@ function ClaimPrizes() {
           >
             ↻ Refresh
           </button>
-          <div className="prize-count">{prizes.length} Prizes Won</div>
+          <div className="prize-count">{prizes.length} {prizes.length === 1 ? "Prize" : "Prizes"} Won</div>
         </div>
       </div>
 
@@ -313,12 +316,28 @@ function ClaimPrizes() {
                   <p className="prize-description">{prize.description}</p>
 
                   <div className="prize-info">
-                    <div>
-                      <span>Prize Value</span>
-                      <strong style={{ color: prize.prizeTypeNum === 1 ? "#e6b91e" : "#eee" }}>
-                        {prize.value}
-                      </strong>
-                    </div>
+                    {prize.prizeTypeNum === 1 ? (
+                      <div>
+                        <span>ETH Prize</span>
+                        <strong style={{ color: "#e6b91e" }}>
+                          {prize.value}
+                        </strong>
+                      </div>
+                    ) : prize.prizeTypeNum === 2 ? (
+                      <div>
+                        <span>Simulated Asset</span>
+                        <strong style={{ color: "#eee" }}>
+                          {prize.currency || "Crypto"}
+                        </strong>
+                      </div>
+                    ) : (
+                      <div>
+                        <span>Category</span>
+                        <strong style={{ color: "#eee" }}>
+                          {prize.category || "Physical"}
+                        </strong>
+                      </div>
+                    )}
 
                     <div>
                       <span>Claim Status</span>
@@ -444,12 +463,28 @@ function ClaimPrizes() {
                   <strong>{selectedPrize.type}</strong>
                 </div>
 
-                <div>
-                  <span>Prize Value</span>
-                  <strong style={{ color: selectedPrize.prizeTypeNum === 1 ? "#e6b91e" : "#ddd" }}>
-                    {selectedPrize.value}
-                  </strong>
-                </div>
+                {selectedPrize.prizeTypeNum === 1 ? (
+                  <div>
+                    <span>ETH Prize</span>
+                    <strong style={{ color: "#e6b91e" }}>
+                      {selectedPrize.value}
+                    </strong>
+                  </div>
+                ) : selectedPrize.prizeTypeNum === 2 ? (
+                  <div>
+                    <span>Simulated Asset</span>
+                    <strong style={{ color: "#ddd" }}>
+                      {selectedPrize.currency || "Crypto"}
+                    </strong>
+                  </div>
+                ) : (
+                  <div>
+                    <span>Category</span>
+                    <strong style={{ color: "#ddd" }}>
+                      {selectedPrize.category || "Physical"}
+                    </strong>
+                  </div>
+                )}
 
                 <div>
                   <span>Claim Status</span>

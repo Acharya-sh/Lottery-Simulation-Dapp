@@ -400,7 +400,7 @@
 }
 
 .wallet-address {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   color: #e0e0e0;
 }
@@ -956,7 +956,7 @@
 }
 
 .tx-status-card code {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   background: rgba(0, 0, 0, 0.45);
   padding: 4px 8px;
@@ -975,4 +975,292 @@
   display: inline-block;
   vertical-align: middle;
   margin-right: 8px;
+}
+
+/* =====================================================================
+   RESPONSIVE ENHANCEMENTS (shared across all pages)
+   Colours / theme are unchanged - only layout & sizing.
+   Breakpoints used across the app:
+     <= 360  small phones      <= 480  phones        <= 767  large phones
+     768-1199 tablets / small laptops (drawer navigation)
+     >= 1200 laptops & desktops (persistent sidebar)
+     >= 1800 large / ultrawide monitors
+===================================================================== */
+
+:root {
+  --sidebar-w: 280px;
+  --page-pad-x: clamp(12px, 4vw, 48px);
+}
+
+/* ---------- Unified page spacing (some pages had zero side padding) ---------- */
+.page-content > .dashboard,
+.page-content > .history-page,
+.page-content > .transactions-page,
+.page-content > .claim-prizes-page,
+.page-content > .profile-page,
+.page-content > .create-lottery-page {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: clamp(20px, 3.2vw, 46px) var(--page-pad-x) calc(56px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+
+.page-content > .profile-page {
+  max-width: 1100px;
+}
+
+/* ---------- Header: never let the title push the actions off-screen ---------- */
+.header {
+  padding-left: max(var(--page-pad-x), env(safe-area-inset-left));
+  padding-right: max(var(--page-pad-x), env(safe-area-inset-right));
+}
+
+.header h1 {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1199px) and (min-width: 768px) {
+  .header {
+    height: 80px;
+  }
+
+  .menu-button,
+  .notification-btn {
+    width: 48px;
+    height: 48px;
+  }
+
+  .header-logo {
+    width: 54px;
+    height: 54px;
+  }
+
+  .header h1 {
+    font-size: clamp(24px, 3.4vw, 32px);
+  }
+
+  .page-content {
+    min-height: calc(100vh - 80px);
+  }
+}
+
+/* Show the full short address on normal phones, only clip on tiny ones */
+@media (max-width: 767px) {
+  .wallet-address {
+    max-width: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .wallet-address {
+    max-width: 64px;
+  }
+}
+
+/* ---------- Laptops & desktops: persistent sidebar ---------- */
+@media (min-width: 1200px) {
+  .sidebar {
+    width: var(--sidebar-w);
+    transform: none;
+    box-shadow: none;
+  }
+
+  .sidebar-overlay,
+  .sidebar-close-btn,
+  .menu-button,
+  .header-logo {
+    display: none;
+  }
+
+  .main-content {
+    padding-left: var(--sidebar-w);
+  }
+}
+
+@media (min-width: 1800px) {
+  :root {
+    --sidebar-w: 300px;
+  }
+}
+
+/* ---------- Global wallet error toast ---------- */
+.app-toast {
+  position: fixed;
+  z-index: 5000;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+
+  width: min(560px, calc(100vw - 24px));
+
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+
+  padding: 14px 14px 14px 16px;
+
+  background: #140808;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+
+  color: #fca5a5;
+  font-size: 14px;
+  line-height: 1.45;
+
+  animation: notification-open 0.2s ease;
+}
+
+.app-toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-toast-close {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: #fca5a5;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.app-toast-close:hover {
+  color: #ffffff;
+}
+
+/* ---------- Keyboard accessibility (gold focus ring, matches theme) ---------- */
+:where(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid #e6b91e;
+  outline-offset: 2px;
+}
+
+/* ---------- Touch devices: no sticky hover lift, comfortable tap targets ---------- */
+@media (hover: none) {
+  .page-content .lottery-card:hover,
+  .page-content .prize-card:hover {
+    transform: none;
+  }
+}
+
+/* Prevent iOS from zooming in when focusing small inputs */
+@media (max-width: 767px) {
+  .page-content input,
+  .page-content select,
+  .page-content textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* ---------- Popups: fit short screens (landscape phones, small tablets) ---------- */
+.lottery-modal-overlay .lottery-modal,
+.prize-modal-overlay .prize-modal,
+.history-modal-overlay .history-modal {
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 560px) {
+  .lottery-modal-overlay,
+  .prize-modal-overlay,
+  .history-modal-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .lottery-modal-overlay .lottery-modal,
+  .prize-modal-overlay .prize-modal,
+  .history-modal-overlay .history-modal {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .lottery-modal .lottery-modal-image-wrapper,
+  .prize-modal .modal-prize-image {
+    max-height: 160px;
+  }
+}
+
+/* ---------- Tables become stacked cards on phones ---------- */
+@media (max-width: 767px) {
+  .responsive-table {
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .responsive-table thead {
+    display: none;
+  }
+
+  .responsive-table,
+  .responsive-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .responsive-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+
+    padding: 16px;
+
+    border-bottom: 1px solid #222222;
+  }
+
+  .responsive-table tr:last-child {
+    border-bottom: none;
+  }
+
+  .responsive-table td {
+    display: block;
+    min-width: 0;
+
+    padding: 0 !important;
+
+    border: none !important;
+
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+
+  .responsive-table td::before {
+    content: attr(data-label);
+
+    display: block;
+
+    margin-bottom: 4px;
+
+    color: #777777;
+
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .responsive-table td[data-label=""]::before {
+    display: none;
+  }
+
+  .responsive-table td.cell-primary {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .responsive-table td.cell-action {
+    grid-column: 1 / -1;
+  }
+
+  .responsive-table td.cell-action button {
+    width: 100%;
+    min-height: 42px;
+  }
 }

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import "./History.css";
 import { useWeb3 } from "../context/Web3Context";
 import { fetchUserHistory } from "../services/lotteryService";
+import useModalBehavior from "../hooks/useModalBehavior";
 
 function History() {
   const {
@@ -21,6 +22,8 @@ function History() {
   const [historyList, setHistoryList] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
+
+  useModalBehavior(Boolean(selectedLottery), () => setSelectedLottery(null));
 
   /* =========================================
      FETCH ON-CHAIN HISTORY
@@ -267,8 +270,8 @@ function History() {
             <div className="history-spinner"></div>
             <p>Fetching on-chain lottery records...</p>
           </div>
-        ) : (
-          <table className="history-table">
+        ) : filteredHistory.length > 0 && (
+          <table className="history-table responsive-table">
             <thead>
               <tr>
                 <th>#</th>
@@ -285,24 +288,24 @@ function History() {
             <tbody>
               {filteredHistory.map((item) => (
                 <tr key={item.id}>
-                  <td className="history-number">
+                  <td className="history-number" data-label="#">
                     {String(item.id).padStart(2, "0")}
                   </td>
 
-                  <td>
+                  <td data-label="Lottery" className="cell-primary">
                     <div className="history-lottery">
                       <strong>{item.lottery}</strong>
                       <span>{item.category}</span>
                     </div>
                   </td>
 
-                  <td>
+                  <td data-label="Date">
                     <span className="history-date">
                       {item.date || "—"}
                     </span>
                   </td>
 
-                  <td>
+                  <td data-label="Result">
                     {item.result !== "—" ? (
                       <span
                         className={`result-badge ${item.result.toLowerCase()}`}
@@ -314,13 +317,13 @@ function History() {
                     )}
                   </td>
 
-                  <td>
+                  <td data-label="Prize">
                     <span className="history-prize">
                       {item.prize}
                     </span>
                   </td>
 
-                  <td>
+                  <td data-label="Status">
                     <span
                       className={`status-badge ${item.status.toLowerCase()}`}
                     >
@@ -328,13 +331,13 @@ function History() {
                     </span>
                   </td>
 
-                  <td>
+                  <td data-label="Transaction">
                     <span className="tx-hash" title={item.rawTxHash || item.txHash}>
                       {item.txHash}
                     </span>
                   </td>
 
-                  <td>
+                  <td data-label="" className="cell-action">
                     <button
                       type="button"
                       className="history-view-button"
@@ -418,12 +421,17 @@ function History() {
                 <strong>{selectedLottery.prizeType || "Physical Prize"}</strong>
               </div>
 
-              <div className="history-modal-info-item">
-                <span>Prize Value</span>
-                <strong>
-                  {selectedLottery.prizeValueDisplay || selectedLottery.prize || "—"}
-                </strong>
-              </div>
+              {selectedLottery.prizeTypeNum === 1 ? (
+                <div className="history-modal-info-item">
+                  <span>ETH Prize</span>
+                  <strong>{selectedLottery.prizeValueDisplay}</strong>
+                </div>
+              ) : selectedLottery.prizeTypeNum === 2 ? (
+                <div className="history-modal-info-item">
+                  <span>Simulated Asset</span>
+                  <strong>{selectedLottery.prizeCurrency || "Crypto"}</strong>
+                </div>
+              ) : null}
 
               <div className="history-modal-info-item">
                 <span>Entry Fee</span>
@@ -541,4 +549,4 @@ function History() {
   );
 }
 
-export default History;
+export default History;

@@ -1,4 +1,18 @@
 /* =========================================
+   TYPOGRAPHY TOKENS
+   Body: Plus Jakarta Sans  |  Headings & numbers: Sora
+   Landing title: Cinzel     |  Addresses / hashes: JetBrains Mono
+========================================= */
+
+:root {
+  --font-body: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-heading: "Sora", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+
+/* =========================================
    GLOBAL RESET
 ========================================= */
 
@@ -30,7 +44,11 @@ body {
   background: #050505;
   color: white;
 
-  font-family: Arial, sans-serif;
+  font-family: var(--font-body);
+
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 
   overflow-x: hidden;
 }
@@ -79,4 +97,48 @@ a {
 #root {
   width: 100%;
   min-height: 100vh;
+}
+
+
+/* =========================================
+   HEADINGS & KEY NUMBERS
+========================================= */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+/* Prices, counters and stats read better in the heading face */
+.info-item strong,
+.modal-detail strong,
+.stat-number,
+.claim-stat strong,
+.history-stat strong,
+.transaction-stat-content strong,
+.balance-value strong,
+.prize-info strong,
+.summary-row strong,
+.preview-info strong,
+.history-count,
+.transactions-count,
+.prize-count {
+  font-family: var(--font-heading);
+}
+
+/* Buttons get a touch of extra weight/spacing for a crisper look */
+button {
+  letter-spacing: 0.01em;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--font-mono);
 }

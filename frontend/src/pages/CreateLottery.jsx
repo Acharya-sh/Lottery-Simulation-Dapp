@@ -22,7 +22,35 @@ const cryptoPresets = {
   },
 };
 
-function CreateLottery() {
+const physicalPresets = [
+  {
+    name: "BMW Car",
+    category: "Automotive",
+    url: "https://images.unsplash.com/photo-1555215695-3004980ad54e?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    name: "PlayStation 5",
+    category: "Gaming",
+    url: "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    name: "MacBook Pro",
+    category: "Technology",
+    url: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    name: "iPhone 15",
+    category: "Electronics",
+    url: "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80",
+  },
+  {
+    name: "Rolex Watch",
+    category: "Fashion",
+    url: "https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?auto=format&fit=crop&w=900&q=80",
+  },
+];
+
+function CreateLottery({ onNavigate }) {
   const { contract, web3, account, isConnected, isCorrectNetwork, refreshBalance } = useWeb3();
 
   const [prizeName, setPrizeName] = useState("");
@@ -31,10 +59,7 @@ function CreateLottery() {
 
   const [prizeType, setPrizeType] = useState("physical");
 
-  const [prizeValue, setPrizeValue] = useState("");
-  const [prizeCurrency, setPrizeCurrency] = useState("USD");
-
-  const [cryptoType, setCryptoType] = useState("ETH");
+  const [cryptoType, setCryptoType] = useState("BTC");
   const [ethAmount, setEthAmount] = useState("");
 
   const [entryFee, setEntryFee] = useState("");
@@ -46,6 +71,10 @@ function CreateLottery() {
 
   const [imagePreview, setImagePreview] =
     useState(null);
+  const [imageUrl, setImageUrl] =
+    useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [txStatus, setTxStatus] = useState(null); // null | "waiting-metamask" | "mining" | "success" | "error"
@@ -54,13 +83,11 @@ function CreateLottery() {
 
 
   /* =========================================
-     IMAGE UPLOAD
+     IMAGE UPLOAD & CLOUD HOSTING
   ========================================= */
 
-  const handleImageUpload = (event) => {
-
+  const handleImageUpload = async (event) => {
     const file = event.target.files[0];
-
     if (!file) return;
 
     const allowedTypes = [
@@ -70,32 +97,46 @@ function CreateLottery() {
     ];
 
     if (!allowedTypes.includes(file.type)) {
-
-      alert(
-        "Please upload a JPG, PNG or WebP image."
-      );
-
+      setUploadMessage("⚠️ Please upload a JPG, PNG or WebP image.");
       return;
     }
 
-    const maxSize = 5 * 1024 * 1024;
-
+    const maxSize = 8 * 1024 * 1024;
     if (file.size > maxSize) {
-
-      alert(
-        "Image size must be less than 5 MB."
-      );
-
+      setUploadMessage("⚠️ Image size must be less than 8 MB.");
       return;
     }
 
+    // Instant local preview
     const reader = new FileReader();
-
-    reader.onload = () => {
-      setImagePreview(reader.result);
+    reader.onload = (e) => {
+      setImagePreview(e.target.result);
     };
-
     reader.readAsDataURL(file);
+
+    // Auto-host to free cloud so smart contract receives a compact URL (<60 gas instead of 24.5M gas limit crash)
+    try {
+      setIsUploadingImage(true);
+      setUploadMessage("Uploading image to cloud for lightweight blockchain storage...");
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("https://tmpfiles.org/api/v1/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json();
+      if (data?.status === "success" && data?.data?.url) {
+        const directUrl = data.data.url.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+        setImageUrl(directUrl);
+        setUploadMessage("Image hosted successfully! Compact URL ready for blockchain.");
+      } else {
+        setUploadMessage("Image preview ready. You can also paste an Image URL below.");
+      }
+    } catch {
+      setUploadMessage("Image preview ready. You can also paste an Image URL below.");
+    } finally {
+      setIsUploadingImage(false);
+    }
   };
 
 
@@ -108,14 +149,15 @@ function CreateLottery() {
     setDescription("");
     setCategory("Technology");
     setPrizeType("physical");
-    setPrizeValue("");
-    setPrizeCurrency("USD");
-    setCryptoType("ETH");
+    setCryptoType("BTC");
     setEthAmount("");
     setEntryFee("");
     setMaxParticipants("");
     setOrganizerContact("");
     setImagePreview(null);
+    setImageUrl("");
+    setUploadMessage("");
+    setIsUploadingImage(false);
     setIsSubmitting(false);
     setTxStatus(null);
     setTxHash(null);
@@ -128,9 +170,8 @@ function CreateLottery() {
   ========================================= */
 
   const getPreviewImage = () => {
-
     if (prizeType === "physical") {
-      return imagePreview;
+      return (imageUrl && imageUrl.trim()) || imagePreview;
     }
 
     if (prizeType === "eth") {
@@ -166,32 +207,6 @@ function CreateLottery() {
     }
 
     return "Your Prize";
-  };
-
-
-  /* =========================================
-     PREVIEW VALUE
-  ========================================= */
-
-  const getPreviewValue = () => {
-
-    if (prizeType === "eth") {
-
-      return ethAmount
-        ? `${ethAmount} ETH`
-        : "—";
-    }
-
-    if (prizeType === "crypto") {
-
-      return prizeValue && cryptoType
-        ? `${prizeValue} ${cryptoType}`
-        : "—";
-    }
-
-    return prizeValue && prizeCurrency
-      ? `${prizeValue} ${prizeCurrency}`
-      : "—";
   };
 
 
@@ -235,6 +250,11 @@ function CreateLottery() {
       return;
     }
 
+    if (isUploadingImage) {
+      setFormError("Please wait for the image upload to finish.");
+      return;
+    }
+
     // Validations
     if (!prizeName.trim()) {
       setFormError("Prize name is required.");
@@ -267,7 +287,7 @@ function CreateLottery() {
     let prizeTypeEnum;
     let ethPrizeAmountWei = "0";
     let prizeValueWei;
-    let txValue = "0";
+    let txValue;
     let selectedCurrency;
     let imageURI;
 
@@ -285,23 +305,30 @@ function CreateLottery() {
       imageURI = "preset:eth";
     } else if (prizeType === "crypto") {
       prizeTypeEnum = 2;
-      selectedCurrency = cryptoType || "ETH";
-      const valNum = parseFloat(prizeValue);
-      if (isNaN(valNum) || valNum <= 0) {
-        setFormError("Simulated crypto prize value must be greater than 0.");
-        return;
-      }
-      prizeValueWei = Math.round(valNum).toString();
-      imageURI = `preset:${(cryptoType || "eth").toLowerCase()}`;
+      selectedCurrency = cryptoType || "BTC";
+      prizeValueWei = "1"; // Default internal unit for currently deployed contract
+      txValue = "0";
+      imageURI = `preset:${(cryptoType || "btc").toLowerCase()}`;
     } else {
       // Physical prize
       prizeTypeEnum = 0;
-      if (prizeValue && parseFloat(prizeValue) > 0) {
-        prizeValueWei = Math.round(parseFloat(prizeValue)).toString();
+      selectedCurrency = "USD";
+      prizeValueWei = "1"; // Default internal unit for currently deployed contract
+      txValue = "0";
+
+      // Important: Never send raw base64 data URLs to Ethereum contract storage.
+      // Ethereum storage costs 20,000 gas / 32 bytes; 25KB base64 = 24,480,732 gas which exceeds Infura RPC limits.
+      const trimmedUrl = imageUrl && imageUrl.trim();
+      if (
+        trimmedUrl &&
+        (trimmedUrl.startsWith("http://") ||
+          trimmedUrl.startsWith("https://") ||
+          trimmedUrl.startsWith("ipfs://"))
+      ) {
+        imageURI = trimmedUrl;
       } else {
-        prizeValueWei = "1";
+        imageURI = `preset:${(category || "technology").toLowerCase()}`;
       }
-      imageURI = `preset:${(category || "technology").toLowerCase()}`;
     }
 
     const entryFeeWei = web3.utils.toWei(entryFee.toString(), "ether");
@@ -314,7 +341,7 @@ function CreateLottery() {
       const txPromise = contract.methods.createLottery(
         prizeName.trim(),
         description.trim(),
-        category || "Technology",
+        prizeType === "physical" ? category || "Technology" : "Crypto",
         imageURI,
         prizeTypeEnum,
         selectedCurrency,
@@ -624,80 +651,106 @@ function CreateLottery() {
 
 
             {prizeType === "physical" && (
-
               <div className="image-upload-area">
-
-                {imagePreview ? (
-
+                {imagePreview || imageUrl ? (
                   <div className="uploaded-image-container">
-
                     <img
-                      src={imagePreview}
+                      src={imageUrl || imagePreview}
                       alt="Prize preview"
                     />
-
 
                     <button
                       type="button"
                       className="remove-image"
-                      onClick={() =>
-                        setImagePreview(null)
-                      }
+                      onClick={() => {
+                        setImagePreview(null);
+                        setImageUrl("");
+                        setUploadMessage("");
+                      }}
                     >
                       ×
                     </button>
 
-
                     <label className="change-image">
-
                       Change Image
-
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
                         onChange={handleImageUpload}
                       />
-
+                    </label>
+                  </div>
+                ) : (
+                  <>
+                    <label className="upload-box">
+                      <div className="upload-icon">↑</div>
+                      <strong>Upload Prize Image</strong>
+                      <span>Drag & drop or click to upload</span>
+                      <small>JPG, PNG or WebP · Max 8 MB</small>
+                      <span className="upload-button">Upload Image</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={handleImageUpload}
+                      />
                     </label>
 
-                  </div>
-
-                ) : (
-
-                  <label className="upload-box">
-
-                    <div className="upload-icon">
-                      ↑
-                    </div>
-
-                    <strong>
-                      Upload Prize Image
-                    </strong>
-
-                    <span>
-                      Drag & drop or click to upload
-                    </span>
-
-                    <small>
-                      JPG, PNG or WebP · Max 5 MB
-                    </small>
-
-                    <span className="upload-button">
-                      Upload Image
-                    </span>
-
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleImageUpload}
-                    />
-
-                  </label>
-
+                  </>
                 )}
 
-              </div>
+                <div className="image-url-block">
+                  <div className="image-url-divider">
+                    <span>or paste image url</span>
+                  </div>
+                  <input
+                    type="url"
+                    inputMode="url"
+                    className="image-url-input"
+                    placeholder="https://images.unsplash.com/... or direct image link"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                  />
+                </div>
 
+                {/* Popular Presets */}
+                <div style={{ marginTop: "16px" }}>
+                  <div style={{ fontSize: "11px", color: "#888", marginBottom: "8px", fontWeight: 600, letterSpacing: "0.5px" }}>
+                    POPULAR PRIZE PRESETS (1-CLICK SELECT)
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    {physicalPresets.map((preset) => (
+                      <button
+                        type="button"
+                        key={preset.name}
+                        onClick={() => {
+                          setImageUrl(preset.url);
+                          setImagePreview(preset.url);
+                          setCategory(preset.category);
+                          if (!prizeName.trim()) setPrizeName(preset.name);
+                        }}
+                        style={{
+                          padding: "6px 12px",
+                          background: imageUrl === preset.url ? "#2a220a" : "#111111",
+                          border: imageUrl === preset.url ? "1px solid #d4af37" : "1px solid #282828",
+                          borderRadius: "18px",
+                          color: imageUrl === preset.url ? "#d4af37" : "#bbb",
+                          fontSize: "12px",
+                          cursor: "pointer",
+                          transition: "all 0.2s",
+                        }}
+                      >
+                        {preset.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {uploadMessage && (
+                  <div style={{ marginTop: "10px", fontSize: "12px", color: "#d4af37", background: "rgba(212,175,55,0.08)", padding: "8px 12px", borderRadius: "6px", border: "1px solid rgba(212,175,55,0.2)" }}>
+                    {isUploadingImage ? "⏳ " : uploadMessage.startsWith("⚠️") ? "" : "✓ "}{uploadMessage}
+                  </div>
+                )}
+              </div>
             )}
 
 
@@ -824,117 +877,54 @@ function CreateLottery() {
               PRIZE DETAILS
           ================================== */}
 
-          {prizeType !== "physical" && (
-
+          {prizeType === "eth" && (
             <section className="form-section">
-
               <div className="section-heading">
-
                 <div className="section-icon">
                   ◇
                 </div>
 
                 <div>
-
                   <h3>
-                    Prize Details
+                    ETH Prize Details
                   </h3>
 
                   <p>
-                    Set the value of the prize.
+                    Set the ETH amount deposited directly to the contract.
                   </p>
-
                 </div>
-
               </div>
 
+              <div className="form-group">
+                <label>
+                  ETH Prize Amount{" "}
+                  <span>*</span>
+                </label>
 
-              {prizeType === "eth" && (
+                <div className="input-with-unit">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.001"
+                    placeholder="0.05"
+                    value={ethAmount}
+                    onChange={(e) =>
+                      setEthAmount(
+                        e.target.value
+                      )
+                    }
+                  />
 
-                <div className="form-group">
-
-                  <label>
-                    ETH Prize Amount{" "}
-                    <span>*</span>
-                  </label>
-
-
-                  <div className="input-with-unit">
-
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.001"
-                      placeholder="1.0"
-                      value={ethAmount}
-                      onChange={(e) =>
-                        setEthAmount(
-                          e.target.value
-                        )
-                      }
-                    />
-
-                    <span>
-                      ETH
-                    </span>
-
-                  </div>
-
-
-                  <small>
-                    This amount will be deposited
-                    into the smart contract when
-                    creating the lottery.
-                  </small>
-
+                  <span>
+                    ETH
+                  </span>
                 </div>
 
-              )}
-
-
-              {prizeType === "crypto" && (
-
-                <div className="form-group">
-
-                  <label>
-                    Simulated Prize Value{" "}
-                    <span>*</span>
-                  </label>
-
-
-                  <div className="input-with-unit">
-
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      placeholder="1"
-                      value={prizeValue}
-                      onChange={(e) =>
-                        setPrizeValue(
-                          e.target.value
-                        )
-                      }
-                    />
-
-                    <span>
-                      {cryptoType || "CRYPTO"}
-                    </span>
-
-                  </div>
-
-
-                  <small>
-                    This crypto prize is simulated
-                    for educational purposes.
-                  </small>
-
-                </div>
-
-              )}
-
+                <small>
+                  This ETH amount will be deposited into the smart contract when creating the lottery.
+                </small>
+              </div>
             </section>
-
           )}
 
 
@@ -1299,17 +1289,19 @@ function CreateLottery() {
               </div>
 
 
-              <div className="summary-row">
+              {prizeType === "eth" && (
+                <div className="summary-row">
+                  <span>ETH Prize</span>
+                  <strong>{ethAmount ? `${ethAmount} ETH` : "—"}</strong>
+                </div>
+              )}
 
-                <span>
-                  Prize Value
-                </span>
-
-                <strong>
-                  {getPreviewValue()}
-                </strong>
-
-              </div>
+              {prizeType === "crypto" && (
+                <div className="summary-row">
+                  <span>Simulated Asset</span>
+                  <strong>{cryptoType || "BTC"}</strong>
+                </div>
+              )}
 
 
               <div className="summary-row">
@@ -1396,6 +1388,24 @@ function CreateLottery() {
               <p style={{ margin: "4px 0 0" }}>
                 Tx Hash: <code>{txHash}</code>
               </p>
+              <div className="tx-success-actions">
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="create-button"
+                    onClick={() => onNavigate("dashboard")}
+                  >
+                    View on Dashboard <span>→</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="reset-button"
+                  onClick={handleReset}
+                >
+                  Create Another
+                </button>
+              </div>
             </div>
           )}
           {txStatus === "error" && formError && (
@@ -1435,7 +1445,7 @@ function CreateLottery() {
           type="submit"
           form="create-lottery-form"
           className="create-button"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isUploadingImage}
         >
           {isSubmitting ? (
             <>

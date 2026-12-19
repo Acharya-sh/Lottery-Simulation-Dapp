@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import "./Transactions.css";
 import { useWeb3 } from "../context/Web3Context";
 import { fetchUserTransactions } from "../services/lotteryService";
+import useModalBehavior from "../hooks/useModalBehavior";
 
 function Transactions() {
   const {
@@ -12,7 +13,11 @@ function Transactions() {
     isCorrectNetwork,
     connectWallet,
     switchNetwork,
+    chainId,
   } = useWeb3();
+
+  // Only Sepolia has a public block explorer; Ganache is local.
+  const explorerBase = Number(chainId) === 11155111 ? "https://sepolia.etherscan.io" : null;
 
   const [transactions, setTransactions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -23,6 +28,40 @@ function Transactions() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [sortOrder, setSortOrder] = useState("newest");
   const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [receiptDetails, setReceiptDetails] = useState({});
+
+  useModalBehavior(Boolean(selectedTransaction), () => setSelectedTransaction(null));
+
+  const handleOpenTransaction = async (tx) => {
+    setSelectedTransaction(tx);
+    if (!receiptDetails[tx.hash] && web3?.eth?.getTransactionReceipt) {
+      try {
+        const receipt = await web3.eth.getTransactionReceipt(tx.hash);
+        if (receipt) {
+          const gasUsed = Number(receipt.gasUsed);
+          let gasFee = "—";
+          const gasPrice = receipt.effectiveGasPrice;
+          if (gasPrice && gasUsed) {
+            const feeWei = BigInt(gasUsed) * BigInt(gasPrice);
+            gasFee = (Number(feeWei) / 1e18).toFixed(6);
+          }
+          setReceiptDetails((prev) => ({
+            ...prev,
+            [tx.hash]: {
+              gasUsed: `${gasUsed.toLocaleString()} units`,
+              gasFee: `${gasFee} ETH`,
+            },
+          }));
+        }
+      } catch (err) {
+        console.warn("Could not fetch receipt details:", err);
+        setReceiptDetails((prev) => ({
+          ...prev,
+          [tx.hash]: { gasUsed: "Unavailable", gasFee: "Unavailable" },
+        }));
+      }
+    }
+  };
 
   /* =========================================
      FETCH ON-CHAIN TRANSACTIONS
@@ -246,6 +285,7 @@ function Transactions() {
           <option value="Lottery Entry">Lottery Entry</option>
           <option value="Lottery Creation">Lottery Creation</option>
           <option value="Prize Claim">Prize Claim</option>
+          <option value="Entry Fees Received">Entry Fees Received</option>
           <option value="Refund">Refund</option>
           <option value="Cancellation">Cancellation</option>
         </select>
@@ -304,8 +344,8 @@ function Transactions() {
               <div className="transaction-spinner"></div>
               <p>Fetching on-chain transaction records from blockchain logs...</p>
             </div>
-          ) : (
-            <table className="transaction-table">
+          ) : filteredTransactions.length > 0 && (
+            <table className="transaction-table responsive-table">
               <thead>
                 <tr>
                   <th>DATE</th>
@@ -320,14 +360,14 @@ function Transactions() {
               <tbody>
                 {filteredTransactions.map((transaction) => (
                   <tr key={transaction.id}>
-                    <td>
+                    <td data-label="Date">
                       <div className="transaction-date">
                         <strong>{transaction.date}</strong>
                         <span>{transaction.time}</span>
                       </div>
                     </td>
 
-                    <td>
+                    <td data-label="Type" className="cell-primary">
                       <span
                         className={`transaction-type ${transaction.direction}`}
                       >
@@ -336,13 +376,13 @@ function Transactions() {
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Description">
                       <span className="transaction-description">
                         {transaction.description}
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Amount">
                       <span
                         className={`transaction-amount ${transaction.direction}`}
                       >
@@ -350,18 +390,18 @@ function Transactions() {
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Status">
                       <span className="transaction-status">
                         <i />
                         SUCCESS
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="" className="cell-action">
                       <button
                         type="button"
                         className="transaction-view-button"
-                        onClick={() => setSelectedTransaction(transaction)}
+                        onClick={() => handleOpenTransaction(transaction)}
                       >
                         View
                       </button>
@@ -434,6 +474,13 @@ function Transactions() {
               </div>
 
               <div className="details-row">
+                <span>Direction</span>
+                <strong className={selectedTransaction.direction}>
+                  {selectedTransaction.direction === "sent" ? "Sent" : "Received"}
+                </strong>
+              </div>
+
+              <div className="details-row">
                 <span>Amount</span>
                 <strong className={selectedTransaction.direction}>
                   {selectedTransaction.amount}
@@ -445,30 +492,76 @@ function Transactions() {
                 <strong className="success-text">● Confirmed on Chain</strong>
               </div>
 
+              {selectedTransaction.lotteryId && (
+                <div className="details-row">
+                  <span>Lottery ID</span>
+                  <strong>#{selectedTransaction.lotteryId}</strong>
+                </div>
+              )}
+
+              <div className="details-row">
+                <span>Description</span>
+                <strong>{selectedTransaction.description}</strong>
+              </div>
+
               <div className="details-row">
                 <span>From Address</span>
-                <strong style={{ wordBreak: "break-all", fontFamily: "monospace", fontSize: "11px" }}>
+                <strong style={{ wordBreak: "break-all", fontFamily: "var(--font-mono)", fontSize: "11px" }}>
                   {selectedTransaction.from}
                 </strong>
               </div>
 
               <div className="details-row">
                 <span>To Address</span>
-                <strong style={{ wordBreak: "break-all", fontFamily: "monospace", fontSize: "11px" }}>
+                <strong style={{ wordBreak: "break-all", fontFamily: "var(--font-mono)", fontSize: "11px" }}>
                   {selectedTransaction.to}
                 </strong>
               </div>
 
               <div className="details-row">
                 <span>Transaction Hash</span>
-                <strong style={{ wordBreak: "break-all", fontFamily: "monospace", fontSize: "11px", color: "#d4af37" }}>
-                  {selectedTransaction.hash}
+                <strong>
+                  {explorerBase ? (
+                  <a
+                    href={`${explorerBase}/tx/${selectedTransaction.hash}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      color: "#d4af37",
+                      textDecoration: "underline",
+                      wordBreak: "break-all",
+                      fontFamily: "var(--font-mono)",
+                      fontSize: "11px",
+                    }}
+                    title="View on Sepolia Etherscan"
+                  >
+                    {selectedTransaction.hash} ↗
+                  </a>
+                  ) : (
+                    <span style={{ wordBreak: "break-all", fontFamily: "var(--font-mono)", fontSize: "11px" }}>
+                      {selectedTransaction.hash}
+                    </span>
+                  )}
                 </strong>
               </div>
 
               <div className="details-row">
                 <span>Block Number</span>
                 <strong>{selectedTransaction.blockStr}</strong>
+              </div>
+
+              <div className="details-row">
+                <span>Gas Used</span>
+                <strong>
+                  {receiptDetails[selectedTransaction.hash]?.gasUsed || "Fetching..."}
+                </strong>
+              </div>
+
+              <div className="details-row">
+                <span>Gas Fee</span>
+                <strong style={{ color: "#e6b91e" }}>
+                  {receiptDetails[selectedTransaction.hash]?.gasFee || "Fetching..."}
+                </strong>
               </div>
 
               <div className="details-row">
@@ -492,4 +585,4 @@ function Transactions() {
   );
 }
 
-export default Transactions;
+export default Transactions;

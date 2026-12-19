@@ -441,7 +441,7 @@
 .tx-hash {
   color: #737373;
 
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
 
   letter-spacing: 0.2px;
@@ -1118,7 +1118,7 @@
 
 .history-modal-address {
   word-break: break-all;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 
@@ -1129,4 +1129,17 @@
   text-align: center;
   color: #666666;
   font-size: 11px;
-}
+}
+
+/* =====================================================================
+   RESPONSIVE ENHANCEMENTS
+===================================================================== */
+
+.history-heading,
+.history-heading-actions {
+  flex-wrap: wrap;
+}
+
+.history-modal-address {
+  overflow-wrap: anywhere;
+}

@@ -33,6 +33,9 @@ export const resolveLotteryImage = (imageURI, category, prizeType) => {
     if (imageURI.startsWith("http://") || imageURI.startsWith("https://")) {
       return imageURI;
     }
+    if (imageURI.startsWith("data:image/")) {
+      return imageURI;
+    }
     if (imageURI.startsWith("ipfs://")) {
       const cid = imageURI.replace("ipfs://", "");
       return `https://gateway.pinata.cloud/ipfs/${cid}`;
@@ -111,6 +114,8 @@ export const fetchAllLotteries = async (contract, web3) => {
 
             const cat = (raw.category ?? raw[4] ?? "Technology").toString();
             const imgURI = (raw.imageURI ?? raw[5] ?? "").toString();
+            const rawEthPrize = (raw.ethPrizeAmount ?? raw[9]).toString();
+            const ethPrizeEth = Web3.utils.fromWei(rawEthPrize, "ether");
 
             return {
               id: Number(raw.id ?? raw[0]),
@@ -124,7 +129,8 @@ export const fetchAllLotteries = async (contract, web3) => {
               prizeTypeNum,
               prizeCurrency: (raw.prizeCurrency ?? raw[7]).toString(),
               prizeValue: (raw.prizeValue ?? raw[8]).toString(),
-              ethPrizeAmount: (raw.ethPrizeAmount ?? raw[9]).toString(),
+              ethPrizeAmount: rawEthPrize, // in wei
+              ethPrizeEth, // human readable ETH, e.g. "0.05"
               organizerContact: (raw.organizerContact ?? raw[10]).toString(),
               entryFee: `${entryFeeEth} ETH`,
               entryFeeEth: parseFloat(entryFeeEth) || 0,
@@ -191,10 +197,11 @@ export const fetchUserWinnings = async (contract, web3, account) => {
             ? Web3.utils.fromWei(ethPrizeWei, "ether")
             : (Number(ethPrizeWei) / 1e18).toString();
           prizeValueDisplay = `${ethVal} ETH`;
+        } else if (prizeTypeNum === 2) {
+          const curr = (raw.prizeCurrency ?? raw[7] ?? "Crypto").toString();
+          prizeValueDisplay = curr;
         } else {
-          const val = (raw.prizeValue ?? raw[8]).toString();
-          const curr = (raw.prizeCurrency ?? raw[7] ?? "USD").toString();
-          prizeValueDisplay = `${val} ${curr}`.trim();
+          prizeValueDisplay = "Physical Item";
         }
 
         const prizeClaimed = Boolean(raw.prizeClaimed ?? raw[17]);
@@ -216,6 +223,7 @@ export const fetchUserWinnings = async (contract, web3, account) => {
           type: prizeTypeName,
           prizeTypeNum,
           value: prizeValueDisplay,
+          currency: (raw.prizeCurrency ?? raw[7] ?? "").toString(),
           organizerContact,
           status: prizeClaimed ? "CLAIMED" : "UNCLAIMED",
           prizeClaimed,
@@ -237,6 +245,45 @@ export const fetchUserWinnings = async (contract, web3, account) => {
 };
 
 /**
+ * Safely fetches past events without triggering the RPC 50,000 block range limit on public testnets.
+ */
+export const getSafePastEvents = async (contract, eventName, web3, options = {}) => {
+  if (!contract) return [];
+
+  // 1) Try the full contract history first (MetaMask's default Infura RPC accepts
+  //    wide ranges). Previously only the last 40,000 blocks (~5.5 days on Sepolia)
+  //    were scanned, so older activity vanished from History / Transactions.
+  //    Set VITE_LOTTERY_DEPLOY_BLOCK to the deployment block to make this faster.
+  if (options.fromBlock === undefined || options.fromBlock === 0) {
+    const deployBlock = Number(import.meta.env.VITE_LOTTERY_DEPLOY_BLOCK) || 0;
+    try {
+      return await contract.getPastEvents(eventName, { ...options, fromBlock: deployBlock });
+    } catch (fullRangeErr) {
+      console.warn(
+        `Full-range event query for ${eventName} rejected by RPC, falling back to recent blocks:`,
+        fullRangeErr.message
+      );
+    }
+  }
+
+  // 2) Fallback for RPCs with block-range limits: recent 40,000 blocks only.
+  try {
+    let fromBlock = options.fromBlock;
+    if (fromBlock === undefined || fromBlock === 0) {
+      if (web3?.eth?.getBlockNumber) {
+        const latestBlock = Number(await web3.eth.getBlockNumber());
+        fromBlock = Math.max(0, latestBlock - 40000);
+      } else {
+        fromBlock = 0;
+      }
+    }
+    return await contract.getPastEvents(eventName, { ...options, fromBlock });
+  } catch (err) {
+    console.warn(`Failed to fetch past events for ${eventName}:`, err.message);
+    return [];
+  }
+};
+
 /**
  * Fetches on-chain lottery activity history for the specified account
  * Returns only lotteries where the account is creator or participant.
@@ -252,8 +299,8 @@ export const fetchUserHistory = async (contract, web3, account) => {
   const eventsMap = new Map();
   try {
     const [createdEvents, enteredEvents] = await Promise.all([
-      contract.getPastEvents("LotteryCreated", { fromBlock: 0 }).catch(() => []),
-      contract.getPastEvents("LotteryEntered", { fromBlock: 0 }).catch(() => []),
+      getSafePastEvents(contract, "LotteryCreated", web3),
+      getSafePastEvents(contract, "LotteryEntered", web3),
     ]);
 
     if (Array.isArray(createdEvents)) {
@@ -338,9 +385,7 @@ export const fetchUserHistory = async (contract, web3, account) => {
                 : "0";
             prize = `${ethVal} ETH`;
           } else {
-            prize = item.prizeValue
-              ? `${item.prizeValue} ${item.prizeCurrency || "USD"}`
-              : item.prizeName;
+            prize = item.prizeName;
           }
         } else {
           result = "LOST";
@@ -351,7 +396,9 @@ export const fetchUserHistory = async (contract, web3, account) => {
     const prizeValueDisplay =
       item.prizeTypeNum === 1
         ? `${web3 && item.ethPrizeAmount ? Web3.utils.fromWei(item.ethPrizeAmount, "ether") : "0"} ETH`
-        : (item.prizeValue ? `${item.prizeValue} ${item.prizeCurrency || "USD"}` : "—");
+        : item.prizeTypeNum === 2
+        ? (item.prizeCurrency || "Crypto")
+        : "Physical Item";
 
     // Extract transaction hash and block number from on-chain event logs
     const evData = eventsMap.get(item.id);
@@ -417,20 +464,13 @@ export const fetchUserTransactions = async (contract, web3, account) => {
       lotteryMap.set(l.id, l);
     }
 
-    const [createdEvents, enteredEvents, claimedEvents, cancelledEvents] =
+    const [createdEvents, enteredEvents, claimedEvents, closedEvents, cancelledEvents] =
       await Promise.all([
-        contract
-          .getPastEvents("LotteryCreated", { fromBlock: 0 })
-          .catch(() => []),
-        contract
-          .getPastEvents("LotteryEntered", { fromBlock: 0 })
-          .catch(() => []),
-        contract
-          .getPastEvents("PrizeClaimed", { fromBlock: 0 })
-          .catch(() => []),
-        contract
-          .getPastEvents("LotteryCancelled", { fromBlock: 0 })
-          .catch(() => []),
+        getSafePastEvents(contract, "LotteryCreated", web3),
+        getSafePastEvents(contract, "LotteryEntered", web3),
+        getSafePastEvents(contract, "PrizeClaimed", web3),
+        getSafePastEvents(contract, "LotteryClosed", web3),
+        getSafePastEvents(contract, "LotteryCancelled", web3),
       ]);
 
     const txList = [];
@@ -459,7 +499,9 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             type: "Lottery Creation",
             icon: "↑",
             description: l
-              ? l.prizeName
+              ? (l.prizeTypeNum === 1
+                  ? `ETH prize deposited for Lottery #${lid}`
+                  : `Created ${l.prizeName} (#${lid})`)
               : ev.returnValues?.prizeName || `Lottery #${lid}`,
             amountNum: ethPrizeVal,
             amount:
@@ -468,6 +510,7 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             status: "SUCCESS",
             from: creator,
             to: contractAddress,
+            lotteryId: lid,
           });
         }
       }
@@ -492,13 +535,14 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             block: ev.blockNumber,
             type: "Lottery Entry",
             icon: "↑",
-            description: l ? l.prizeName : `Lottery #${lid}`,
+            description: l ? `Entry for Lottery #${lid} (${l.prizeName})` : `Lottery #${lid}`,
             amountNum: feeNum,
             amount: feeNum > 0 ? `-${feeNum} ETH` : "—",
             direction: "sent",
             status: "SUCCESS",
             from: participant,
             to: contractAddress,
+            lotteryId: lid,
           });
         }
       }
@@ -526,7 +570,7 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             block: ev.blockNumber,
             type: "Prize Claim",
             icon: "↓",
-            description: l ? l.prizeName : `Lottery #${lid}`,
+            description: l ? `ETH prize from Lottery #${lid} (${l.prizeName})` : `Lottery #${lid}`,
             amountNum: ethVal,
             amount:
               ethVal > 0
@@ -538,6 +582,35 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             status: "SUCCESS",
             from: contractAddress,
             to: winner,
+            lotteryId: lid,
+          });
+        }
+      }
+    }
+
+    // 4. Entry Fees Received when a lottery fills and automatically closes
+    if (Array.isArray(closedEvents)) {
+      for (const ev of closedEvents) {
+        const lid = Number(
+          ev.returnValues?.lotteryId ?? ev.returnValues?.[0]
+        );
+        const l = lotteryMap.get(lid);
+        if (l && l.creator && l.creator.toLowerCase() === accLower) {
+          const totalFees = (l.entryFeeEth || 0) * (l.maxParticipants || 0);
+          txList.push({
+            id: `close-${lid}-${ev.transactionHash}`,
+            hash: ev.transactionHash,
+            block: ev.blockNumber,
+            type: "Entry Fees Received",
+            icon: "↓",
+            description: `Entry fees from Lottery #${lid} (${l.prizeName})`,
+            amountNum: totalFees,
+            amount: totalFees > 0 ? `+${totalFees.toFixed(4)} ETH` : "—",
+            direction: "received",
+            status: "SUCCESS",
+            from: contractAddress,
+            to: l.creator,
+            lotteryId: lid,
           });
         }
       }
@@ -569,6 +642,7 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             status: "SUCCESS",
             from: l?.creator || accLower,
             to: contractAddress,
+            lotteryId: lid,
           });
         } else if (isParticipant) {
           const feeNum = l?.entryFeeEth || 0;
@@ -587,6 +661,7 @@ export const fetchUserTransactions = async (contract, web3, account) => {
             status: "SUCCESS",
             from: contractAddress,
             to: accLower,
+            lotteryId: lid,
           });
         }
       }

@@ -164,9 +164,12 @@ function Landing({ onEnter }) {
         {/* Connect MetaMask */}
         <button
           className="metamask-button"
+          type="button"
           onClick={async () => {
-            await connectWallet();
-            onEnter();
+            // Only leave the landing page when the wallet actually connected,
+            // otherwise the error message below would never be seen.
+            const connectedAccount = await connectWallet();
+            if (connectedAccount) onEnter();
           }}
           disabled={isConnecting}
         >

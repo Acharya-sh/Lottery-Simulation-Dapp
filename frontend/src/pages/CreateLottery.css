@@ -1387,3 +1387,95 @@
   }
 
 }
+
+/* =====================================================================
+   RESPONSIVE ENHANCEMENTS
+===================================================================== */
+
+/* Preview image used to grow to ~700px tall on tablets (aspect-ratio of a
+   full-width column). Cap it so the preview stays a "card". */
+@media (max-width: 1100px) {
+  .preview-image-wrapper {
+    max-height: 300px;
+  }
+}
+
+/* Tablets: show Live Preview and Summary side by side instead of stacked */
+@media (min-width: 701px) and (max-width: 1100px) {
+  .create-preview-column {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  .create-preview-column > .preview-section,
+  .create-preview-column > .summary-section {
+    margin-bottom: 0;
+  }
+}
+
+/* Image URL field (always visible now) */
+.image-url-block {
+  margin-top: 14px;
+}
+
+.image-url-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.image-url-divider::before,
+.image-url-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #252525;
+}
+
+.image-url-divider span {
+  color: #777;
+  font-size: 11px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.image-url-input {
+  width: 100%;
+  padding: 12px 14px;
+
+  background: #080808;
+  border: 1px solid #282828;
+  border-radius: 8px;
+
+  color: #ffffff;
+  font-size: 13px;
+
+  outline: none;
+  box-sizing: border-box;
+}
+
+.image-url-input:focus {
+  border-color: #d4af37;
+}
+
+/* Success actions after the lottery is created */
+.tx-success-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+@media (max-width: 480px) {
+  .tx-success-actions > button {
+    flex: 1 1 100%;
+  }
+}
+
+.preview-card-body h3,
+.summary-row strong {
+  overflow-wrap: anywhere;
+}

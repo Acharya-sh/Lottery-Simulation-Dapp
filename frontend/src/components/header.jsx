@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useWeb3 } from "../context/Web3Context";
 import { truncateAddress } from "../services/web3Service";
 import { fetchUserNotifications } from "../services/lotteryService";
@@ -47,6 +47,24 @@ function Header({ pageTitle, onMenuClick, onNavigate }) {
       isMounted = false;
     };
   }, [loadNotifications]);
+
+  // Close the notification popup when tapping/clicking outside it or pressing Escape
+  const wrapperRef = useRef(null);
+  useEffect(() => {
+    if (!showNotifications) return undefined;
+    const onPointer = (e) => {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+        setShowNotifications(false);
+      }
+    };
+    const onKey = (e) => e.key === "Escape" && setShowNotifications(false);
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [showNotifications]);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
 
@@ -117,6 +135,12 @@ function Header({ pageTitle, onMenuClick, onNavigate }) {
             }
             role="button"
             tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleWalletClick();
+              }
+            }}
           >
             <span className="status-dot"></span>
             <span className="wallet-network">{isCorrectNetwork ? networkName : "Wrong Network"}</span>
@@ -135,7 +159,7 @@ function Header({ pageTitle, onMenuClick, onNavigate }) {
         )}
 
         {/* Notification Wrapper */}
-        <div className="notification-wrapper">
+        <div className="notification-wrapper" ref={wrapperRef}>
           {/* Notification Button */}
           <button
             type="button"

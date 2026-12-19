@@ -3,8 +3,9 @@ import "./Dashboard.css";
 import { useWeb3 } from "../context/Web3Context";
 import { fetchAllLotteries } from "../services/lotteryService";
 import { truncateAddress } from "../services/web3Service";
+import useModalBehavior from "../hooks/useModalBehavior";
 
-function Dashboard() {
+function Dashboard({ onNavigate }) {
   const { contract, web3, account, isConnected, isCorrectNetwork, connectWallet, switchNetwork, refreshBalance } = useWeb3();
 
   const [lotteries, setLotteries] = useState([]);
@@ -30,6 +31,11 @@ function Dashboard() {
   const [winnerMode, setWinnerMode] = useState("random"); // "random" | "manual"
   const [selectedManualAddress, setSelectedManualAddress] = useState("");
 
+  // Cancel lottery state (creator only, while lottery is still open)
+  const [cancelTxStatus, setCancelTxStatus] = useState(null);
+  const [cancelError, setCancelError] = useState(null);
+  const [isCancelling, setIsCancelling] = useState(false);
+
   const categories = [
     "All",
     "Technology",
@@ -37,6 +43,7 @@ function Dashboard() {
     "Electronics",
     "Fashion",
     "Crypto",
+    "Automotive",
     "Cars",
     "Real Estate",
     "Home",
@@ -44,6 +51,7 @@ function Dashboard() {
     "Education",
     "Lifestyle",
     "Food",
+    "Other",
   ];
 
   /* ================================
@@ -182,6 +190,9 @@ function Dashboard() {
     setIsSelectingWinner(false);
     setWinnerMode("random");
     setSelectedManualAddress("");
+    setCancelTxStatus(null);
+    setCancelError(null);
+    setIsCancelling(false);
   };
 
   const handleCloseModal = () => {
@@ -195,6 +206,56 @@ function Dashboard() {
     setWinnerError(null);
     setIsSelectingWinner(false);
     setSelectedManualAddress("");
+    setCancelTxStatus(null);
+    setCancelError(null);
+    setIsCancelling(false);
+  };
+
+  useModalBehavior(Boolean(selectedLottery), handleCloseModal);
+
+  /* ================================
+     CANCEL LOTTERY (CREATOR ONLY)
+     Contract: only creator, only while open; refunds all entry fees
+     and returns any ETH prize to the creator.
+  ================================= */
+  const handleCancelLottery = async (lottery) => {
+    if (!contract || !account || isCancelling || !lottery) return;
+    const ok = window.confirm(
+      `Cancel "${lottery.prizeName}"?\n\nAll ${lottery.participants} participant(s) will be refunded their entry fee` +
+        (lottery.prizeTypeNum === 1 ? " and the ETH prize will be returned to you." : ".") +
+        " This cannot be undone."
+    );
+    if (!ok) return;
+
+    setIsCancelling(true);
+    setCancelTxStatus("waiting-metamask");
+    setCancelError(null);
+
+    try {
+      const txPromise = contract.methods.cancelLottery(lottery.id).send({ from: account });
+      txPromise.on("transactionHash", () => setCancelTxStatus("mining"));
+      await txPromise;
+      setCancelTxStatus("success");
+
+      await loadLotteries();
+      if (refreshBalance) await refreshBalance();
+
+      setSelectedLottery((prev) =>
+        prev && prev.id === lottery.id
+          ? { ...prev, cancelled: true, isOpen: false, timeLeft: "Cancelled" }
+          : prev
+      );
+    } catch (err) {
+      console.error("Cancel lottery error:", err);
+      setCancelTxStatus("error");
+      setCancelError(
+        err.code === 4001
+          ? "Transaction was rejected in MetaMask."
+          : err.message || "Failed to cancel lottery."
+      );
+    } finally {
+      setIsCancelling(false);
+    }
   };
 
   /* ================================
@@ -737,13 +798,16 @@ function Dashboard() {
                     </div>
                   )}
 
-                  {selectedLottery.prizeValue && (
+                  {selectedLottery.prizeTypeNum === 1 && (
                     <div className="modal-detail">
-                      <span>Prize Value</span>
-                      <strong>
-                        {selectedLottery.prizeValue}{" "}
-                        {selectedLottery.prizeCurrency || ""}
-                      </strong>
+                      <span>ETH Prize</span>
+                      <strong>{selectedLottery.ethPrizeEth} ETH</strong>
+                    </div>
+                  )}
+                  {selectedLottery.prizeTypeNum === 2 && (
+                    <div className="modal-detail">
+                      <span>Simulated Reward</span>
+                      <strong>{selectedLottery.prizeCurrency || "Crypto"}</strong>
                     </div>
                   )}
 
@@ -780,7 +844,19 @@ function Dashboard() {
                     {account &&
                       selectedLottery.winner.toLowerCase() === account.toLowerCase() && (
                         <div className="winner-congrats-pill">
-                          🎉 You won this lottery! You can claim your prize under My Winnings.
+                          <span>🎉 You won this lottery!</span>
+                          {!selectedLottery.prizeClaimed && onNavigate && (
+                            <button
+                              type="button"
+                              className="winner-claim-link"
+                              onClick={() => {
+                                handleCloseModal();
+                                onNavigate("claim");
+                              }}
+                            >
+                              Go to Claim Prizes →
+                            </button>
+                          )}
                         </div>
                       )}
 
@@ -825,7 +901,15 @@ function Dashboard() {
                 ================================================= */}
                 {isUserCreator && !selectedLottery.winnerSelected && (
                   <>
-                    {selectedLottery.isOpen ? (
+                    {selectedLottery.cancelled ? (
+                      <div className="creator-notice-box">
+                        <span>
+                          {cancelTxStatus === "success"
+                            ? "✓ Lottery cancelled. All participants have been refunded on-chain."
+                            : "⚠️ This lottery was cancelled. No winner can be drawn."}
+                        </span>
+                      </div>
+                    ) : selectedLottery.isOpen ? (
                       <div className="creator-notice-box">
                         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                           <span>ℹ️</span>
@@ -834,6 +918,27 @@ function Dashboard() {
                         <p style={{ margin: "6px 0 0", color: "#a0a0a0", lineHeight: "1.5" }}>
                           You created this lottery. Winner selection will be unlocked once all {selectedLottery.maxParticipants} participant slots are filled and the lottery automatically closes.
                         </p>
+                        <button
+                          type="button"
+                          className="cancel-lottery-btn"
+                          onClick={() => handleCancelLottery(selectedLottery)}
+                          disabled={isCancelling || cancelTxStatus === "success"}
+                        >
+                          {isCancelling ? (
+                            <>
+                              <span className="tx-spinner"></span>
+                              {cancelTxStatus === "mining" ? "Cancelling on Blockchain..." : "Confirm in MetaMask..."}
+                            </>
+                          ) : (
+                            "✕ Cancel Lottery & Refund Participants"
+                          )}
+                        </button>
+                        {cancelTxStatus === "error" && cancelError && (
+                          <div className="tx-status-card error" style={{ marginTop: "10px" }}>
+                            <strong>⚠️ Cancellation Failed</strong>
+                            <p style={{ margin: "4px 0 0" }}>{cancelError}</p>
+                          </div>
+                        )}
                       </div>
                     ) : selectedLottery.cancelled ? (
                       <div className="creator-notice-box">
